@@ -1,0 +1,101 @@
+/* ============================================================
+   ResQRoute Design System Tokens
+   Based on the spec: Section 2 — Colors, Typography, Spacing, Elevation
+   ============================================================ */
+
+:root {
+  /* --- Colors --- */
+  --color-primary: #1857E8;
+  --color-primary-dark: #0F3FA8;
+  --color-primary-light: #E8EEFB;
+  --color-ambulance: #FF3B30;
+  --color-vehicle: #2E7D32;
+  --color-success: #1E8E3E;
+  --color-warning: #F9A825;
+  --color-danger: #D93025;
+
+  --color-neutral-900: #101418;
+  --color-neutral-700: #3C4550;
+  --color-neutral-400: #8A94A3;
+  --color-neutral-200: #E3E7ED;
+  --color-neutral-100: #F5F7FA;
+  --color-neutral-0: #FFFFFF;
+
+  /* --- Typography --- */
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  --font-size-display: 2rem;       /* 32px */
+  --line-height-display: 2.5rem;   /* 40px */
+  --font-weight-display: 700;
+
+  --font-size-h1: 1.75rem;         /* 28px */
+  --line-height-h1: 2.25rem;       /* 36px */
+  --font-weight-h1: 700;
+
+  --font-size-h2: 1.375rem;        /* 22px */
+  --line-height-h2: 1.75rem;       /* 28px */
+  --font-weight-h2: 600;
+
+  --font-size-body-lg: 1rem;       /* 16px */
+  --line-height-body-lg: 1.5rem;   /* 24px */
+  --font-weight-body-lg: 500;
+
+  --font-size-body: 0.875rem;      /* 14px */
+  --line-height-body: 1.25rem;     /* 20px */
+  --font-weight-body: 400;
+
+  --font-size-caption: 0.75rem;    /* 12px */
+  --line-height-caption: 1rem;     /* 16px */
+  --font-weight-caption: 500;
+
+  /* --- Spacing (8px grid) --- */
+  --space-1: 0.25rem;   /* 4px  */
+  --space-2: 0.5rem;    /* 8px  */
+  --space-3: 0.75rem;   /* 12px */
+  --space-4: 1rem;      /* 16px */
+  --space-5: 1.25rem;   /* 20px */
+  --space-6: 1.5rem;    /* 24px */
+  --space-8: 2rem;      /* 32px */
+  --space-10: 2.5rem;   /* 40px */
+  --space-12: 3rem;     /* 48px */
+  --space-16: 4rem;     /* 64px */
+
+  /* --- Border Radius --- */
+  --radius-sm: 0.5rem;   /* 8px  */
+  --radius-md: 0.75rem;  /* 12px */
+  --radius-lg: 1rem;     /* 16px */
+  --radius-full: 9999px; /* pill  */
+
+  /* --- Elevation (box-shadow) --- */
+  --shadow-0: none;
+  --shadow-1: 0 1px 2px rgba(16, 20, 24, 0.06), 0 1px 1px rgba(16, 20, 24, 0.04);
+  --shadow-2: 0 4px 12px rgba(16, 20, 24, 0.12);
+  --shadow-3: 0 8px 24px rgba(217, 48, 37, 0.28);
+
+  /* --- Motion (easing + durations) --- */
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-entrance: cubic-bezier(0, 0, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-emphasis: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --duration-micro: 120ms;
+  --duration-standard: 250ms;
+  --duration-screen: 300ms;
+  --duration-splash: 3000ms;
+
+  /* --- Layout --- */
+  --max-content-width: 1200px;
+  --screen-padding-desktop: 1.5rem; /* 24px */
+  --screen-padding-mobile: 1rem;    /* 16px */
+  --min-tap-target: 2.75rem;        /* 44px */
+}
+
+/* Reduced motion: swap slides/scales for opacity fades */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-micro: 0ms;
+    --duration-standard: 0ms;
+    --duration-screen: 0ms;
+    --ease-emphasis: var(--ease-standard);
+  }
+}
