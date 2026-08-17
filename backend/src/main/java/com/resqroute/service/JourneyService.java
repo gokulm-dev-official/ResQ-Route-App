@@ -51,6 +51,9 @@ public class JourneyService {
         journey.setDestinationLatitude(request.getDestinationLatitude());
         journey.setDestinationLongitude(request.getDestinationLongitude());
         journey.setRouteData(request.getRouteData());
+        if (request.getAlertDistanceMeters() != null) {
+            journey.setAlertDistanceMeters(request.getAlertDistanceMeters());
+        }
         journey.setStatus(JourneyStatus.NOT_STARTED);
 
         Journey saved = journeyRepository.save(journey);
@@ -60,17 +63,25 @@ public class JourneyService {
     /**
      * Start the most recent NOT_STARTED journey for this ambulance.
      */
-    public JourneyResponse startJourney(String email) {
+    public JourneyResponse startJourney(String email, Integer alertDistanceMeters) {
         User ambulance = getUserByEmail(email);
 
         Journey journey = journeyRepository.findByAmbulanceAndStatus(ambulance, JourneyStatus.NOT_STARTED)
                 .orElseThrow(() -> new ResourceNotFoundException("No pending journey found. Create a journey first."));
+
+        if (alertDistanceMeters != null) {
+            journey.setAlertDistanceMeters(alertDistanceMeters);
+        }
 
         journey.setStatus(JourneyStatus.ACTIVE);
         journey.setStartedAt(LocalDateTime.now());
 
         Journey saved = journeyRepository.save(journey);
         return toResponse(saved);
+    }
+
+    public JourneyResponse startJourney(String email) {
+        return startJourney(email, null);
     }
 
     /**
@@ -120,6 +131,7 @@ public class JourneyService {
         response.setDestinationLatitude(journey.getDestinationLatitude());
         response.setDestinationLongitude(journey.getDestinationLongitude());
         response.setRouteData(journey.getRouteData());
+        response.setAlertDistanceMeters(journey.getAlertDistanceMeters());
         response.setStatus(journey.getStatus().name());
         response.setStartedAt(journey.getStartedAt() != null ? journey.getStartedAt().toString() : null);
         response.setEndedAt(journey.getEndedAt() != null ? journey.getEndedAt().toString() : null);

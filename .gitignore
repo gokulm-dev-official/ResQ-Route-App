@@ -25,3 +25,14 @@ frontend/.env
 *~
 .DS_Store
 Thumbs.db
+
+# === Mobile (Flutter / Android) ===
+mobile/build/
+mobile/.dart_tool/
+mobile/.pub/
+mobile/.flutter-plugins-dependencies
+mobile/android/.gradle/
+mobile/android/app/debug/
+mobile/android/app/release/
+mobile/android/app/profile/
+

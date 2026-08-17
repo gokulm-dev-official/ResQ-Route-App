@@ -98,6 +98,11 @@ public class AlertService {
         List<Alert> existingAlerts = alertRepository
                 .findByAmbulanceAndAlertStatus(ambulance, "ACTIVE");
 
+        // Dynamic alert radius configured for this journey (1000m - 5000m)
+        double alertDistance = (activeJourney.getAlertDistanceMeters() != null)
+                ? activeJourney.getAlertDistanceMeters().doubleValue()
+                : ALERT_DISTANCE;
+
         for (User vehicle : vehicles) {
             // Get the vehicle's latest location
             Location vehicleLocation = locationRepository
@@ -106,19 +111,45 @@ public class AlertService {
 
             if (vehicleLocation == null) continue;
 
-            double distance = GeoUtils.haversineDistance(
+            double straightLineDist = GeoUtils.haversineDistance(
                     lat, lon,
                     vehicleLocation.getLatitude(), vehicleLocation.getLongitude()
             );
 
-            // Check if vehicle is ahead on the route AND within alert distance
+            // Fast pre-filter: skip vehicles > 2.5x alert distance straight-line away
+            if (straightLineDist > alertDistance * 2.5) continue;
+
+            // Compute along-route distance (cumulative distance along polyline vertices)
+            // Checks lateral tolerance (max 50m from route) and forward position
+            double alongRouteDistance = GeoUtils.calculateAlongRouteDistance(
+                    lat, lon,
+                    vehicleLocation.getLatitude(), vehicleLocation.getLongitude(),
+                    routeCoords, 50.0 // 50m lateral snapping tolerance
+            );
+
+            // Compute vehicle's heading if recent previous location exists
+            Double vehicleHeading = null;
+            List<Location> recentLocations = locationRepository.findTop2ByUserOrderByTimestampDesc(vehicle);
+            if (recentLocations.size() >= 2) {
+                Location latest = recentLocations.get(0);
+                Location prev = recentLocations.get(1);
+                double d = GeoUtils.haversineDistance(prev.getLatitude(), prev.getLongitude(), latest.getLatitude(), latest.getLongitude());
+                if (d > 3.0) { // minimum movement threshold for valid heading
+                    vehicleHeading = GeoUtils.calculateBearing(prev.getLatitude(), prev.getLongitude(), latest.getLatitude(), latest.getLongitude());
+                }
+            }
+
+            // Check divided-road opposite-carriageway heading check
             boolean isAhead = GeoUtils.isVehicleAhead(
                     lat, lon,
                     vehicleLocation.getLatitude(), vehicleLocation.getLongitude(),
+                    vehicleHeading,
                     routeCoords, DIRECTION_TOLERANCE
             );
 
-            boolean shouldAlert = distance <= ALERT_DISTANCE && isAhead;
+            // Vehicle qualifies ONLY if it is on the route, ahead, and along-route distance <= alertDistance
+            boolean shouldAlert = alongRouteDistance > 0 && alongRouteDistance <= alertDistance && isAhead;
+            double distance = (alongRouteDistance > 0) ? alongRouteDistance : straightLineDist;
 
             // Find existing alert for this ambulance-vehicle pair
             Alert existingAlert = existingAlerts.stream()

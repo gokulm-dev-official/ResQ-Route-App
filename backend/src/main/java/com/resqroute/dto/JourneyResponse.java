@@ -12,6 +12,7 @@ public class JourneyResponse {
     private Double destinationLatitude;
     private Double destinationLongitude;
     private String routeData;
+    private Integer alertDistanceMeters;
     private String status;
     private String startedAt;
     private String endedAt;
@@ -73,6 +74,14 @@ public class JourneyResponse {
 
     public void setRouteData(String routeData) {
         this.routeData = routeData;
+    }
+
+    public Integer getAlertDistanceMeters() {
+        return alertDistanceMeters;
+    }
+
+    public void setAlertDistanceMeters(Integer alertDistanceMeters) {
+        this.alertDistanceMeters = alertDistanceMeters;
     }
 
     public String getStatus() {

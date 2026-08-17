@@ -41,6 +41,9 @@ public class Journey {
     @Column(nullable = false)
     private JourneyStatus status = JourneyStatus.NOT_STARTED;
 
+    @Column(name = "alert_distance_meters", nullable = false)
+    private Integer alertDistanceMeters = 2000;
+
     @Column(name = "started_at")
     private LocalDateTime startedAt;
 
@@ -122,6 +125,16 @@ public class Journey {
 
     public void setStatus(JourneyStatus status) {
         this.status = status;
+    }
+
+    public Integer getAlertDistanceMeters() {
+        return alertDistanceMeters;
+    }
+
+    public void setAlertDistanceMeters(Integer alertDistanceMeters) {
+        if (alertDistanceMeters != null) {
+            this.alertDistanceMeters = Math.max(1000, Math.min(5000, alertDistanceMeters));
+        }
     }
 
     public LocalDateTime getStartedAt() {

@@ -84,61 +84,95 @@ ResQRoute is a full-stack application that enables ambulance drivers to set dest
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Quick Start & Run Commands
 
 ### Prerequisites
 - **Java 17+** (Java 21 recommended)
-- **MySQL 8+** (or MariaDB)
-- **Node.js 18+** and npm
+- **Flutter SDK 3.x+** & Android SDK (for mobile app)
+- **Node.js 18+** and npm (for web frontend)
 - **OpenRouteService API key** — [get one free](https://openrouteservice.org/dev/#/signup)
 
-### 1. Clone & Configure
+---
 
-```bash
-git clone <repo-url>
-cd ResQ-Route
+### 📌 Step 0: Find Your Machine's Local IP Address
+Ensure your mobile phone and backend PC are connected to the **same Wi-Fi network**.
+Run this in PowerShell / Command Prompt on Windows:
 
-# Copy environment template
-cp .env.example .env
-# Edit .env with your MySQL password, JWT secret, and ORS API key
+```powershell
+ipconfig
 ```
+> Look for **IPv4 Address** (e.g. `172.20.180.49` or `192.168.1.X`).
 
-### 2. Backend
+---
 
-```bash
+### 🟢 Step 1: Run Spring Boot Backend Server
+
+Open terminal in the `backend/` directory:
+
+```powershell
 cd backend
+..\tools\apache-maven-3.9.8\bin\mvn.cmd spring-boot:run
+```
+*(Or using Maven Wrapper: `.\mvnw spring-boot:run`)*
 
-# The project includes a local Maven wrapper
-# Configure your DB credentials in src/main/resources/application.properties
-# or set environment variables from .env
+- **Server URL**: `http://localhost:8080` (or `http://<YOUR_IP>:8080`)
+- **WebSocket Endpoint**: `ws://<YOUR_IP>:8080/ws-resqroute`
 
-./mvnw spring-boot:run
-# (Windows: .\tools\apache-maven-3.9.8\bin\mvn.cmd spring-boot:run)
+---
+
+### 📱 Step 2: Run / Build Flutter Mobile Application
+
+Open a new terminal in the `mobile/` directory:
+
+#### Option A: Run on Connected Android Device / Emulator (Debug Mode)
+```powershell
+cd mobile
+flutter run
 ```
 
-The API starts at `http://localhost:8080`.
+#### Option B: Run in Release Mode (Highest Performance)
+```powershell
+cd mobile
+flutter run --release
+```
 
-### 3. Frontend
+#### Option C: Build Production Release APK File
+```powershell
+cd mobile
+flutter build apk --release
+```
 
-```bash
+> 📦 **Built Output APK Path**:  
+> `mobile/build/app/outputs/flutter-apk/app-release.apk`
+
+---
+
+### 💻 Step 3: Run Web Frontend (Optional)
+
+Open terminal in the `frontend/` directory:
+
+```powershell
 cd frontend
-
-# Copy frontend env
-cp .env.example .env
-# Set VITE_ORS_API_KEY to your OpenRouteService key
-
 npm install
 npm run dev
 ```
+> Opens web interface at `http://localhost:5173`.
 
-The app opens at `http://localhost:5173` with auto-proxy to the backend.
+---
 
-### 4. Use
+### 🔍 Step 4: Useful Code Analysis & Verification Commands
 
-1. **Register** as an Ambulance user → redirected to Ambulance Dashboard
-2. In a separate browser/tab, **Register** as a Vehicle user → redirected to Vehicle Dashboard
-3. **Ambulance:** Search a destination → Calculate Route → Start Journey
-4. **Vehicle:** See the ambulance approach on the map; receive danger alert when it's within 2 km ahead
+#### Flutter Static Code Analysis:
+```powershell
+cd mobile
+flutter analyze
+```
+
+#### Compile Backend & Run Verification:
+```powershell
+cd backend
+..\tools\apache-maven-3.9.8\bin\mvn.cmd clean compile
+```
 
 ---
 

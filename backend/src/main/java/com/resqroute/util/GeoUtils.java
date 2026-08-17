@@ -146,12 +146,198 @@ public class GeoUtils {
     }
 
     /**
+     * Overloaded isVehicleAhead including divided-road opposite-carriageway check.
+     * If vehicleHeading (vehicle's actual movement bearing) is available, verifies that
+     * the vehicle is moving in the same general direction as the ambulance forward bearing,
+     * and NOT in the opposite direction (~180° difference) on an opposing carriageway.
+     *
+     * @param ambulanceLat ambulance latitude
+     * @param ambulanceLon ambulance longitude
+     * @param vehicleLat vehicle latitude
+     * @param vehicleLon vehicle longitude
+     * @param vehicleHeading vehicle's current travel bearing (0-360), null if unknown
+     * @param routeCoords route coordinates
+     * @param toleranceDegrees angular tolerance for "ahead" direction (default ~90°)
+     * @return true if vehicle is ahead and traveling in the same direction
+     */
+    public static boolean isVehicleAhead(
+            double ambulanceLat, double ambulanceLon,
+            double vehicleLat, double vehicleLon,
+            Double vehicleHeading,
+            double[][] routeCoords, double toleranceDegrees) {
+
+        if (routeCoords == null || routeCoords.length < 2) return false;
+
+        // 1. Basic ahead check on polyline
+        boolean basicAhead = isVehicleAhead(
+                ambulanceLat, ambulanceLon, vehicleLat, vehicleLon, routeCoords, toleranceDegrees);
+
+        if (!basicAhead) return false;
+
+        // 2. Divided-road opposite-carriageway check if vehicle heading is known
+        if (vehicleHeading != null) {
+            int ambNearestIdx = findNearestPointIndex(ambulanceLat, ambulanceLon, routeCoords);
+            double forwardBearing = getForwardBearing(ambNearestIdx, routeCoords);
+
+            double headingDiff = Math.abs(forwardBearing - vehicleHeading);
+            if (headingDiff > 180) headingDiff = 360 - headingDiff;
+
+            // If heading difference > 120°, vehicle is on opposite carriageway or moving opposite direction
+            if (headingDiff > 120.0) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Data structure representing a point snapped onto a route polyline.
+     */
+    public static class SnappedPoint {
+        public final int segmentIndex;
+        public final double t; // fraction along segment [0, 1]
+        public final double lat;
+        public final double lon;
+        public final double lateralDistanceMeters;
+
+        public SnappedPoint(int segmentIndex, double t, double lat, double lon, double lateralDistanceMeters) {
+            this.segmentIndex = segmentIndex;
+            this.t = t;
+            this.lat = lat;
+            this.lon = lon;
+            this.lateralDistanceMeters = lateralDistanceMeters;
+        }
+    }
+
+    /**
+     * Snap a GPS coordinate to the closest point on a route polyline.
+     * Finds the nearest line segment and perpendicular projection.
+     */
+    public static SnappedPoint snapToRoute(double lat, double lon, double[][] routeCoords) {
+        if (routeCoords == null || routeCoords.length < 2) {
+            return new SnappedPoint(0, 0.0, lat, lon, 0.0);
+        }
+
+        int bestSegment = 0;
+        double bestT = 0.0;
+        double bestSnapLat = routeCoords[0][1];
+        double bestSnapLon = routeCoords[0][0];
+        double minDistance = Double.MAX_VALUE;
+
+        for (int i = 0; i < routeCoords.length - 1; i++) {
+            double p1Lat = routeCoords[i][1];
+            double p1Lon = routeCoords[i][0];
+            double p2Lat = routeCoords[i + 1][1];
+            double p2Lon = routeCoords[i + 1][0];
+
+            double segVectorX = p2Lon - p1Lon;
+            double segVectorY = p2Lat - p1Lat;
+            double segLenSq = segVectorX * segVectorX + segVectorY * segVectorY;
+
+            double t = 0.0;
+            if (segLenSq > 1e-12) {
+                t = ((lon - p1Lon) * segVectorX + (lat - p1Lat) * segVectorY) / segLenSq;
+                t = Math.max(0.0, Math.min(1.0, t));
+            }
+
+            double snapLon = p1Lon + t * segVectorX;
+            double snapLat = p1Lat + t * segVectorY;
+            double dist = haversineDistance(lat, lon, snapLat, snapLon);
+
+            if (dist < minDistance) {
+                minDistance = dist;
+                bestSegment = i;
+                bestT = t;
+                bestSnapLat = snapLat;
+                bestSnapLon = snapLon;
+            }
+        }
+
+        return new SnappedPoint(bestSegment, bestT, bestSnapLat, bestSnapLon, minDistance);
+    }
+
+    /**
+     * Compute cumulative distance along the route polyline from ambulance snapped point forward to vehicle snapped point.
+     *
+     * @param ambLat ambulance latitude
+     * @param ambLon ambulance longitude
+     * @param vehLat vehicle latitude
+     * @param vehLon vehicle longitude
+     * @param routeCoords route coordinates [[lon, lat], ...]
+     * @param maxLateralMeters maximum lateral distance from route for vehicle snapping (e.g. 50m)
+     * @return cumulative distance along route in meters, or -1.0 if vehicle is not on route or is behind ambulance
+     */
+    public static double calculateAlongRouteDistance(
+            double ambLat, double ambLon,
+            double vehLat, double vehLon,
+            double[][] routeCoords,
+            double maxLateralMeters) {
+
+        if (routeCoords == null || routeCoords.length < 2) return -1.0;
+
+        SnappedPoint ambSnap = snapToRoute(ambLat, ambLon, routeCoords);
+        SnappedPoint vehSnap = snapToRoute(vehLat, vehLon, routeCoords);
+
+        // 1. Verify vehicle is snapped onto the SAME route within lateral tolerance
+        if (vehSnap.lateralDistanceMeters > maxLateralMeters) {
+            return -1.0; // Vehicle is on a different road / not snapped to route
+        }
+
+        // 2. Verify vehicle is AHEAD of ambulance on route
+        if (vehSnap.segmentIndex < ambSnap.segmentIndex) {
+            return -1.0; // Vehicle is on an earlier route segment (behind)
+        }
+        if (vehSnap.segmentIndex == ambSnap.segmentIndex && vehSnap.t <= ambSnap.t) {
+            return -1.0; // Vehicle is behind on the same segment
+        }
+
+        // 3. Compute cumulative distance along polyline segments
+        double totalDistance = 0.0;
+
+        if (ambSnap.segmentIndex == vehSnap.segmentIndex) {
+            // Both points on same segment
+            double p1Lat = routeCoords[ambSnap.segmentIndex][1];
+            double p1Lon = routeCoords[ambSnap.segmentIndex][0];
+            double p2Lat = routeCoords[ambSnap.segmentIndex + 1][1];
+            double p2Lon = routeCoords[ambSnap.segmentIndex + 1][0];
+            double segLength = haversineDistance(p1Lat, p1Lon, p2Lat, p2Lon);
+            totalDistance = (vehSnap.t - ambSnap.t) * segLength;
+        } else {
+            // Ambulance segment remaining distance
+            double ambP1Lat = routeCoords[ambSnap.segmentIndex][1];
+            double ambP1Lon = routeCoords[ambSnap.segmentIndex][0];
+            double ambP2Lat = routeCoords[ambSnap.segmentIndex + 1][1];
+            double ambP2Lon = routeCoords[ambSnap.segmentIndex + 1][0];
+            double ambSegLen = haversineDistance(ambP1Lat, ambP1Lon, ambP2Lat, ambP2Lon);
+            totalDistance += (1.0 - ambSnap.t) * ambSegLen;
+
+            // Full intermediate segments
+            for (int i = ambSnap.segmentIndex + 1; i < vehSnap.segmentIndex; i++) {
+                totalDistance += haversineDistance(
+                        routeCoords[i][1], routeCoords[i][0],
+                        routeCoords[i + 1][1], routeCoords[i + 1][0]
+                );
+            }
+
+            // Vehicle segment partial distance
+            double vehP1Lat = routeCoords[vehSnap.segmentIndex][1];
+            double vehP1Lon = routeCoords[vehSnap.segmentIndex][0];
+            double vehP2Lat = routeCoords[vehSnap.segmentIndex + 1][1];
+            double vehP2Lon = routeCoords[vehSnap.segmentIndex + 1][0];
+            double vehSegLen = haversineDistance(vehP1Lat, vehP1Lon, vehP2Lat, vehP2Lon);
+            totalDistance += vehSnap.t * vehSegLen;
+        }
+
+        return totalDistance;
+    }
+
+    /**
      * Parse route data JSON string into a 2D array of [lon, lat] pairs.
      */
     public static double[][] parseRouteData(String routeDataJson) {
         if (routeDataJson == null || routeDataJson.isEmpty()) return new double[0][];
 
-        // Simple JSON array parser for [[lon, lat], ...] format
         routeDataJson = routeDataJson.trim();
         if (!routeDataJson.startsWith("[[")) return new double[0][];
 

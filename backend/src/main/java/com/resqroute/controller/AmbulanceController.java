@@ -58,9 +58,18 @@ public class AmbulanceController {
      * POST /api/ambulance/journey/start — Start the pending journey.
      */
     @PostMapping("/journey/start")
-    public ResponseEntity<JourneyResponse> startJourney(Authentication authentication) {
+    public ResponseEntity<JourneyResponse> startJourney(
+            Authentication authentication,
+            @RequestBody(required = false) Map<String, Object> requestBody) {
         String email = authentication.getName();
-        JourneyResponse response = journeyService.startJourney(email);
+        Integer alertDistance = null;
+        if (requestBody != null && requestBody.containsKey("alertDistanceMeters")) {
+            Object val = requestBody.get("alertDistanceMeters");
+            if (val instanceof Number) {
+                alertDistance = ((Number) val).intValue();
+            }
+        }
+        JourneyResponse response = journeyService.startJourney(email, alertDistance);
         return ResponseEntity.ok(response);
     }
 

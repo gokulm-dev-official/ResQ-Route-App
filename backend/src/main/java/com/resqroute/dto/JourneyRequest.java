@@ -26,6 +26,8 @@ public class JourneyRequest {
     @NotBlank(message = "Route data is required")
     private String routeData;
 
+    private Integer alertDistanceMeters;
+
     public JourneyRequest() {
     }
 
@@ -75,5 +77,13 @@ public class JourneyRequest {
 
     public void setRouteData(String routeData) {
         this.routeData = routeData;
+    }
+
+    public Integer getAlertDistanceMeters() {
+        return alertDistanceMeters;
+    }
+
+    public void setAlertDistanceMeters(Integer alertDistanceMeters) {
+        this.alertDistanceMeters = alertDistanceMeters;
     }
 }
